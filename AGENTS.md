@@ -23,7 +23,7 @@ The product goal is to make questions broad and accessible: players should have 
 
 - `game.mjs` — Core domain logic. Contains Singapore date calculation, deterministic date seeding, TMDB client creation, question generation, rule matching, rarity points, title normalization/fuzzy matching, and answer validation.
 - `server.mjs` — Node HTTP server. Loads environment credentials, owns the daily cache, exposes the API, serves `public/index.html`, and binds to `0.0.0.0` for Render.
-- `public/index.html` — Single-file frontend containing markup, inline CSS, pixel-art SVG, and browser JavaScript. It controls the start, play, timer, feedback, score, end-credit, and share-result screens.
+- `public/index.html` — Single-file frontend containing the animated pixel-art canvas world, inline CSS HUD overlays, and browser JavaScript. It controls the start, play, timer, feedback, score, end-credit, and share-result screens.
 - `game.test.mjs` — Node built-in test suite. Uses simulated TMDB responses; live credentials are not required.
 - `check-tmdb.mjs` — Credential/connectivity smoke check against TMDB movie 11.
 - `data/YYYY-MM-DD-broad-v1.json` — Runtime-generated daily challenge cache. It contains question rules and cached answer candidates. Treat it as runtime state, not source code; do not publish credentials or rely on it for application logic.
@@ -78,14 +78,18 @@ Do not move answer validation into the browser: the browser must not receive rul
 
 The UI is intentionally self-contained in `public/index.html`:
 
-- Dark plum/gold/red palette, monospace typography, pixel-art cinema SVG, and compact arcade-style HUD.
+- Full-screen canvas world (`100vw` × `100dvh`) with HTML/CSS overlays for accessible controls; normal gameplay must not scroll the page.
+- Dark plum/gold/red palette, monospace typography, CRT scanlines, vignette, atmospheric lighting, and compact arcade-style HUD.
 - Seven progress markers, 25-second countdown, progress bar, input form, submit/skip actions, feedback, score/rank, end summary, and clipboard sharing.
 - The Digger's Cut progression presents an original 16-bit suited cowboy character with a cowboy hat, bolo tie, oversized formal suit, large buckle, stocky silhouette, and shovel. It is not a hard-hat miner design.
-- The SVG world is a continuous vertical surface-to-core cross-section. It starts beside a small cinema, scrolls through increasingly dark geological layers, and contains original buried film reels, VHS tapes, clapperboards, tickets, and cinema equipment.
+- The canvas world is a continuous vertical surface-to-core environment. It starts beside a small cinema with western sunset and distant mountain silhouettes, then transitions through irregular dirt, rocks, caverns, roots, fossils, film reels, VHS tapes, clapperboards, projectors, and glowing Cinema Core artefacts. Avoid replacing it with repetitive straight bands or large empty colour blocks.
 - Cumulative score is depth: one point equals one metre, capped at 700m. Milestones are 0m The Surface, 100m Blockbuster Territory, 200m Cinephile Territory, 300m The Film Archive, 400m Cult Cinema, 500m The Forgotten Films, and 600m The Cinema Core.
-- A correct answer triggers a camera-following digging animation whose duration and visible travel scale with the awarded rarity points. Dirt particles, shovel swings, depth markers, territory feedback, and a celebratory shovel dance are presentation-only effects.
+- The player character is deliberately small relative to the world and is drawn as original pixel art on the canvas. It has a cowboy hat, oversized formal suit, bolo tie, large belt buckle, stocky silhouette, and shovel; it must not become a generic hard-hat miner.
+- The canvas render loop uses `requestAnimationFrame` for camera movement, parallax, particles, lighting, and character animation. Character states include idle, falling, digging, shovel swing/impact, and celebration.
+- A correct answer triggers a camera-following digging animation whose duration and visible travel scale with the awarded rarity points. Dirt particles, shovel impacts, depth markers, territory feedback, and a celebratory shovel dance are presentation-only effects.
 - The next question's timer does not start until digging finishes. Incorrect answers, skips, and timeouts never move the character backward.
-- The page receives only the public daily prompt metadata and submits answers to the server.
+- The question is shown in a small upper-middle floating overlay. The answer field, compact circular countdown, thin timer bar, and DIG button live at the bottom centre; the skip control remains small and accessible.
+- The page receives only the public daily prompt metadata and submits answers to the server. The canvas never owns answer validation or credentials.
 - The creator credit and a subtle unofficial fan-made homage acknowledgement are displayed in the footer. Do not use ripped movie artwork or imply official endorsement.
 
 Keep accessibility behavior intact: use semantic headings/labels, preserve `role="status"` live regions, retain keyboard focus transitions, and keep visible focus styles.

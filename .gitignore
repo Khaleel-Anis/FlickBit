@@ -1,0 +1,7 @@
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+
+# Runtime-generated daily challenge cache
+data/*.json
