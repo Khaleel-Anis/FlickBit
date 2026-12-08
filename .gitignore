@@ -5,3 +5,4 @@
 
 # Runtime-generated daily challenge cache
 data/*.json
+data/*.tmp

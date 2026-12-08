@@ -22,9 +22,13 @@ The product goal is to make questions broad and accessible: players should have 
 ## Repository map
 
 - `game.mjs` — Core domain logic. Contains Singapore date calculation, deterministic date seeding, TMDB client creation, question generation, rule matching, rarity points, title normalization/fuzzy matching, and answer validation.
-- `server.mjs` — Node HTTP server. Loads environment credentials, owns the daily cache, exposes the API, serves `public/index.html`, and binds to `0.0.0.0` for Render.
+- `server.mjs` — Node HTTP server. Loads environment credentials, exposes the API, reports storage mode, serves `public/index.html`, and binds to `0.0.0.0` for Render.
+- `storage.mjs` — Modular local JSON and Supabase persistence providers. Local JSON is development-only; production requires Supabase and database errors fail closed.
+- `daily-service.mjs` — Daily challenge loading/generation, compatible cache import, and independently persisted validated answers.
 - `public/index.html` — Single-file frontend containing the animated pixel-art canvas world, inline CSS HUD overlays, and browser JavaScript. It controls the start, play, timer, feedback, score, end-credit, and share-result screens.
 - `game.test.mjs` — Node built-in test suite. Uses simulated TMDB responses; live credentials are not required.
+- `storage.test.mjs` — Storage, migration, concurrency, and HTTP contract tests.
+- `supabase/001_daily_storage.sql` — Server-only Supabase schema for immutable daily challenges and validated answers.
 - `check-tmdb.mjs` — Credential/connectivity smoke check against TMDB movie 11.
 - `data/YYYY-MM-DD-broad-v1.json` — Runtime-generated daily challenge cache. It contains question rules and cached answer candidates. Treat it as runtime state, not source code; do not publish credentials or rely on it for application logic.
 - `README.md` — Local setup, current gameplay notes, TMDB attribution guidance, and known limitations.
@@ -35,14 +39,14 @@ The product goal is to make questions broad and accessible: players should have 
 
 ### Server and API
 
-`server.mjs` creates a native `node:http` server and uses the following routes:
+`server.mjs` creates a native `node:http` server and uses the following routes. Local JSON is development-only; production/Render requires Supabase and database outages never trigger local fallback.
 
 - `GET /` — Reads `public/index.html`, replaces the demo label with the current server version, and returns the page.
 - `GET /api/version` — Returns application/question versions, Singapore date, and the optional Render commit identifier.
 - `GET /api/daily` — Loads or creates today's challenge and returns only question IDs, categories, and prompts to the browser. Rules and answer caches stay server-side.
 - `POST /api/answer` — Accepts a date, question ID, and answer; validates the date window, validates against the stored rule, saves newly discovered valid answers, and returns acceptance/points/canonical title or an error message.
 
-The daily flow is concurrency-safe within one process through `pending` promises. The in-memory cache avoids repeated reads, while atomic temp-file-plus-rename saves reduce the risk of partially written challenge files. The filesystem is not durable on all Render plans, so persistent storage is still required for stable shared daily challenges across restarts.
+The daily flow is concurrency-safe within one process through `pending` promises. Supabase uniqueness preserves the first saved challenge across processes. Compatible local broad-v1 caches can be imported only when a Supabase row is absent; validated answers are inserted independently with unique movie IDs.
 
 ### Question generation
 
@@ -100,6 +104,8 @@ Required local configuration is supplied through an uncommitted `.env` file. Use
 
 The TMDB client sends v3 keys as a query parameter and longer tokens as an `Authorization: Bearer` header. Error messages intentionally avoid exposing credentials. Keep `.env`, tokens, and generated `data/` files out of public repositories and deployment logs.
 
+For v0.8.0 production, configure `FLICKBIT_STORAGE=supabase`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`), and run `supabase/001_daily_storage.sql`. `GET /api/version` includes `storage`.
+
 ## Commands
 
 Run these from the repository root with Node.js 22.15 or later:
@@ -118,8 +124,8 @@ No `npm install` is currently needed because the project uses only Node built-in
 2. Keep changes focused and preserve the existing API and frontend contracts.
 3. Add or update tests in `game.test.mjs` for generation, rule matching, validation, scoring, time-zone, or credential behavior.
 4. Run `npm test` after every implementation change. Use `npm run check:tmdb` only when a real local credential is configured and live TMDB access is intended.
-5. Do not commit secrets, generated challenge data, or temporary files.
-6. For Render changes, verify `/api/version`, `/api/daily`, and the deployed environment configuration after deployment. Render's ephemeral filesystem means a durable shared store is needed for production-grade persistence.
+5. Do not commit secrets, generated challenge data, or temporary files. `.gitignore` covers `.env`, `data/*.json`, and `data/*.tmp`.
+6. For Render changes, verify `/api/version` reports `0.8.0` and `storage: supabase`, then verify `/api/daily` returns seven questions and survives restarts.
 7. Do not deploy automatically. Run local syntax/tests and, when useful, a local browser smoke test at `http://localhost:3000`; leave deployment to the project owner.
 
 ## Deployment
@@ -130,7 +136,7 @@ The backend is hosted on Render through GitHub. The start command is `npm start`
 
 The code should leave room for, but should not prematurely implement, these planned features:
 
-- Supabase database integration for durable shared challenge/player data.
+- Daily Screening and Free Screening modes. The storage interfaces are ready for these modes, but v0.8.0 implements Daily Screening only.
 - Actual player-based rarity scoring instead of TMDB vote-count estimates.
 - Daily leaderboards, streaks, and player statistics.
 - Movie poster reveals.
