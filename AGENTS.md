@@ -80,8 +80,13 @@ The UI is intentionally self-contained in `public/index.html`:
 
 - Dark plum/gold/red palette, monospace typography, pixel-art cinema SVG, and compact arcade-style HUD.
 - Seven progress markers, 25-second countdown, progress bar, input form, submit/skip actions, feedback, score/rank, end summary, and clipboard sharing.
+- The Digger's Cut progression presents an original 16-bit suited cowboy character with a cowboy hat, bolo tie, oversized formal suit, large buckle, stocky silhouette, and shovel. It is not a hard-hat miner design.
+- The SVG world is a continuous vertical surface-to-core cross-section. It starts beside a small cinema, scrolls through increasingly dark geological layers, and contains original buried film reels, VHS tapes, clapperboards, tickets, and cinema equipment.
+- Cumulative score is depth: one point equals one metre, capped at 700m. Milestones are 0m The Surface, 100m Blockbuster Territory, 200m Cinephile Territory, 300m The Film Archive, 400m Cult Cinema, 500m The Forgotten Films, and 600m The Cinema Core.
+- A correct answer triggers a camera-following digging animation whose duration and visible travel scale with the awarded rarity points. Dirt particles, shovel swings, depth markers, territory feedback, and a celebratory shovel dance are presentation-only effects.
+- The next question's timer does not start until digging finishes. Incorrect answers, skips, and timeouts never move the character backward.
 - The page receives only the public daily prompt metadata and submits answers to the server.
-- The current creator credit is displayed in the footer.
+- The creator credit and a subtle unofficial fan-made homage acknowledgement are displayed in the footer. Do not use ripped movie artwork or imply official endorsement.
 
 Keep accessibility behavior intact: use semantic headings/labels, preserve `role="status"` live regions, retain keyboard focus transitions, and keep visible focus styles.
 
@@ -114,6 +119,7 @@ No `npm install` is currently needed because the project uses only Node built-in
 4. Run `npm test` after every implementation change. Use `npm run check:tmdb` only when a real local credential is configured and live TMDB access is intended.
 5. Do not commit secrets, generated challenge data, or temporary files.
 6. For Render changes, verify `/api/version`, `/api/daily`, and the deployed environment configuration after deployment. Render's ephemeral filesystem means a durable shared store is needed for production-grade persistence.
+7. Do not deploy automatically. Run local syntax/tests and, when useful, a local browser smoke test at `http://localhost:3000`; leave deployment to the project owner.
 
 ## Deployment
 
