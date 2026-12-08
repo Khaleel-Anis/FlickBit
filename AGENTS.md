@@ -12,8 +12,8 @@ The product goal is to make questions broad and accessible: players should have 
 - The daily set is deterministic for a date and shared by all players using that server's saved challenge.
 - Singapore time (`Asia/Singapore`) defines the daily rollover. Do not replace this with the host machine's local timezone.
 - Each question has a 25-second round timer. Players may submit unlimited incorrect attempts until the round ends.
-- Minor spelling, punctuation, article, accent, and title-format differences are handled automatically where TMDB data supports the match. A corrected title does not lose points.
-- The first accepted answer ends the round and awards points. Skipping or timing out awards zero.
+- Minor spelling, punctuation, article, accent, and title-format differences are handled where TMDB data supports the match. Harmless case, punctuation and accent differences are accepted immediately; substantive corrections are offered in the answer field and must be confirmed by another submission before the round deadline. Corrections do not reduce points.
+- The first accepted answer (confirmed if a correction is offered) ends the round and awards points. Skipping or timing out awards zero.
 - Rarity is currently estimated from TMDB `vote_count`: 20, 40, 60, 80, or 100 points. This is not yet player-based rarity.
 - Credentials must remain server-side. Never put TMDB keys or tokens in `public/index.html`, API responses, saved challenge files, logs, commits, or client-side JavaScript.
 - Preserve existing gameplay and API behavior when adding features unless the change explicitly updates the product contract.
@@ -74,25 +74,22 @@ Answers first check cached examples, then use TMDB search and limited detail loo
 
 Do not move answer validation into the browser: the browser must not receive rules, cached answer lists, or TMDB credentials.
 
-### Frontend
+### Frontend — Beneath the Theatre (v0.7.2)
 
-The UI is intentionally self-contained in `public/index.html`:
+The frontend is self-contained in `public/index.html`. The approved theatre room images and Digger pose sprites are embedded as data URLs, so the existing server does not need static asset routes. Do not replace the artwork with procedural terrain or generic geometric sprites.
 
-- Full-screen canvas world (`100vw` × `100dvh`) with HTML/CSS overlays for accessible controls; normal gameplay must not scroll the page.
-- Dark plum/gold/red palette, monospace typography, CRT scanlines, vignette, atmospheric lighting, and compact arcade-style HUD.
-- Seven progress markers, 25-second countdown, progress bar, input form, submit/skip actions, feedback, score/rank, end summary, and clipboard sharing.
-- The Digger's Cut progression presents an original 16-bit suited cowboy character with a cowboy hat, bolo tie, oversized formal suit, large buckle, stocky silhouette, and shovel. It is not a hard-hat miner design.
-- The canvas world is a continuous vertical surface-to-core environment. It starts beside a small cinema with western sunset and distant mountain silhouettes, then transitions through irregular dirt, rocks, caverns, roots, fossils, film reels, VHS tapes, clapperboards, projectors, and glowing Cinema Core artefacts. Avoid replacing it with repetitive straight bands or large empty colour blocks.
-- Cumulative score is depth: one point equals one metre, capped at 700m. Milestones are 0m The Surface, 100m Blockbuster Territory, 200m Cinephile Territory, 300m The Film Archive, 400m Cult Cinema, 500m The Forgotten Films, and 600m The Cinema Core.
-- The player character is deliberately small relative to the world and is drawn as original pixel art on the canvas. It has a cowboy hat, oversized formal suit, bolo tie, large belt buckle, stocky silhouette, and shovel; it must not become a generic hard-hat miner.
-- The canvas render loop uses `requestAnimationFrame` for camera movement, parallax, particles, lighting, and character animation. Character states include idle, falling, digging, shovel swing/impact, and celebration.
-- A correct answer triggers a camera-following digging animation whose duration and visible travel scale with the awarded rarity points. Dirt particles, shovel impacts, depth markers, territory feedback, and a celebratory shovel dance are presentation-only effects.
-- The next question's timer does not start until digging finishes. Incorrect answers, skips, and timeouts never move the character backward.
-- The question is shown in a small upper-middle floating overlay. The answer field, compact circular countdown, thin timer bar, and DIG button live at the bottom centre; the skip control remains small and accessible.
-- The page receives only the public daily prompt metadata and submits answers to the server. The canvas never owns answer validation or credentials.
-- The creator credit and a subtle unofficial fan-made homage acknowledgement are displayed in the footer. Do not use ripped movie artwork or imply official endorsement.
+- Full-screen canvas with HTML/CSS HUD overlays; no ordinary gameplay page scrolling. Keep the burgundy, cream, amber and dark cinema palette and simple retro pixel-art look.
+- Digger is a small suited cowboy with a burgundy hat, bolo tie, gold buckle and shovel, an unofficial homage to the film *Digger*. Use the supplied original artwork, not extracted film assets.
+- The world is a continuous vertical cross-section of a movie theatre, not a generic mine. Digger begins in the lobby and digs down through its older basement rooms. The progression is a stylised homage to filmmaking technology, not a strict historical timeline.
+- Depth equals cumulative score (1 point = 1 metre, maximum 700m). The seven milestones are 0m Modern Lobby, 100m Digital Basement, 200m Analogue Room, 300m Projection Floor, 400m Golden Age, 500m Silent Era, and 600m Birth of Cinema.
+- Keep the camera following Digger and gradually revealing lower floors; maintain a world-aligned depth ruler and proportional motion. Rarer answers move farther. Shovelling, falling, blinking, celebration, and debris are presentation effects. Do not start the next 25-second timer until the animation has finished and the player continues.
+- Correct-answer descent uses a five-part presentation sequence: wind-up, shovel impact, crack/debris burst, breakthrough/drop, and landing/recovery. The opening is created at impact with jagged edges and stronger rarity-scaled dust/rock particles; impact includes a subtle canvas shake and the camera follows after a short delay. This is presentation-only: scoring, depth, answer locking, and timer behavior remain server/game-flow controlled.
+- Use compact top HUD (depth, score, seven scene markers), floating question, bottom answer controls, circular countdown and DIG button. Preserve the separate accessible skip control and desktop/mobile layout.
+- Autocorrect: use the existing `/api/answer` response (`accepted`, `canonical`, `corrected`, `points`). If a substantive correction is returned, show original → canonical title, fill the input, and wait for Enter/DIG confirmation or editing. No points or movement until confirmation. Keep the original deadline; timeout/skip/new round clears the suggestion. Case, accents and punctuation alone do not require confirmation. Validation still happens server-side; the frontend holds the previously validated response only for that round.
+- Incorrect answers permit retries without penalty. Keep the seven-question summary, depth reached, replay and clipboard sharing. Retain creator credit, TMDB attribution and unofficial homage acknowledgement.
+- The production HTML must use the existing server endpoints. The separate offline preview is only for visual testing and must never be deployed as `public/index.html`.
 
-Keep accessibility behavior intact: use semantic headings/labels, preserve `role="status"` live regions, retain keyboard focus transitions, and keep visible focus styles.
+Keep accessibility behavior intact: semantic headings/labels, live regions, visible focus styles and keyboard focus transitions. Respect reduced-motion preferences.
 
 ## Environment and security
 
@@ -105,7 +102,7 @@ The TMDB client sends v3 keys as a query parameter and longer tokens as an `Auth
 
 ## Commands
 
-Run these from the repository root with Node.js 22 or later:
+Run these from the repository root with Node.js 22.15 or later:
 
 ```powershell
 npm test
@@ -113,7 +110,7 @@ npm start
 npm run check:tmdb
 ```
 
-No `npm install` is currently needed because the project uses only Node built-ins. Open the running app through `http://localhost:3000`; do not open `public/index.html` directly because it needs the API server.
+No `npm install` is currently needed because the project uses only Node built-ins. The start and TMDB check scripts use Node's `--use-system-ca` mode so Windows and managed-network root certificates are trusted without disabling TLS verification. Open the running app through `http://localhost:3000`; do not open `public/index.html` directly because it needs the API server.
 
 ## Development workflow
 

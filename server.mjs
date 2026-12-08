@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {singaporeDate,createTMDB,generateDaily,validate} from './game.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
-const VERSION='0.6.2';
+const VERSION='0.7.2';
 const QUESTION_VERSION='broad-v1';
 const data=path.join(root,'data'); await fs.mkdir(data,{recursive:true});
 const api=createTMDB(process.env.TMDB_API_KEY?.trim() || process.env.TMDB_READ_TOKEN);const cache=new Map(),pending=new Map();

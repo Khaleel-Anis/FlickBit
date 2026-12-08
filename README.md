@@ -1,7 +1,7 @@
 # FlickBit v0.6.1 — TMDB edition
 
 ## Windows setup
-1. Install Node.js 22 LTS or later from https://nodejs.org/ (22.13+ recommended).
+1. Install Node.js 22 LTS or later from https://nodejs.org/ (22.15+ recommended; FlickBit uses Node's system CA store for secure HTTPS connections on Windows and managed networks).
 2. Create a TMDB account: https://www.themoviedb.org/signup . Open https://www.themoviedb.org/settings/api and request developer API access. Accept the API terms, then copy either the **API Key** (32 characters) or the **API Read Access Token**.
 3. Extract this ZIP. Open the extracted folder in VS Code. Open Terminal > New Terminal.
 4. Run `Copy-Item .env.example .env` in PowerShell. Open `.env`, enter your 32-character key after `TMDB_API_KEY=` or your longer access token after `TMDB_READ_TOKEN=` and save. Leave the other field blank. Keep it private. Do not put it in public/index.html or commit it.
