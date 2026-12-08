@@ -1,0 +1,5 @@
+# FlickBit v0.6.2 — Render cache fix
+Replace game.mjs, server.mjs, game.test.mjs and package.json in the existing repository root. Keep your existing public/index.html, .env, Render settings and other files. Do not rename the replacements.
+Commit and push the four files to the branch connected to Render; deploy latest commit. Visit /api/version on the deployed URL: version must be 0.6.2, questionVersion broad-v1. Visit /api/daily to verify the seven questions; no individual year, director or mixed-genre questions should appear.
+The server now stores daily challenges as data/YYYY-MM-DD-broad-v1.json. Old date-only files are ignored without deleting them. Today's challenge will change once at upgrade; players already playing should restart. This does not fix Render's ephemeral storage across restarts. The page's existing DEMO SCREENING label is replaced at serving time if present. No frontend file replacement is necessary.
+Tests: npm test. No live TMDB or Render verification was performed; HTTP smoke test used a simulated TMDB catalogue.
