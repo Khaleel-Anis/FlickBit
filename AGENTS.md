@@ -25,10 +25,14 @@ The product goal is to make questions broad and accessible: players should have 
 - `server.mjs` — Node HTTP server. Loads environment credentials, exposes the API, reports storage mode, serves `public/index.html`, and binds to `0.0.0.0` for Render.
 - `storage.mjs` — Modular local JSON and Supabase persistence providers. Local JSON is development-only; production requires Supabase and database errors fail closed.
 - `daily-service.mjs` — Daily challenge loading/generation, compatible cache import, and independently persisted validated answers.
+- `screening-service.mjs` — Server-authoritative Daily and Free Screening sessions, deadlines, validation, autocorrection confirmation, scoring, and compare-and-swap updates.
+- `session-store.mjs` — Supabase and development-memory repositories for guest screening sessions.
 - `public/index.html` — Single-file frontend containing the animated pixel-art canvas world, inline CSS HUD overlays, and browser JavaScript. It controls the start, play, timer, feedback, score, end-credit, and share-result screens.
 - `game.test.mjs` — Node built-in test suite. Uses simulated TMDB responses; live credentials are not required.
 - `storage.test.mjs` — Storage, migration, concurrency, and HTTP contract tests.
+- `screening.test.mjs` — Screening mode, deadline, guest isolation, duplicate submission, session restore, and HTTP tests.
 - `supabase/001_daily_storage.sql` — Server-only Supabase schema for immutable daily challenges and validated answers.
+- `supabase/002_screenings.sql` — Additive server-only schema for guest-owned screening sessions.
 - `check-tmdb.mjs` — Credential/connectivity smoke check against TMDB movie 11.
 - `data/YYYY-MM-DD-broad-v1.json` — Runtime-generated daily challenge cache. It contains question rules and cached answer candidates. Treat it as runtime state, not source code; do not publish credentials or rely on it for application logic.
 - `README.md` — Local setup, current gameplay notes, TMDB attribution guidance, and known limitations.
@@ -45,8 +49,13 @@ The product goal is to make questions broad and accessible: players should have 
 - `GET /api/version` — Returns application/question versions, Singapore date, and the optional Render commit identifier.
 - `GET /api/daily` — Loads or creates today's challenge and returns only question IDs, categories, and prompts to the browser. Rules and answer caches stay server-side.
 - `POST /api/answer` — Accepts a date, question ID, and answer; validates the date window, validates against the stored rule, saves newly discovered valid answers, and returns acceptance/points/canonical title or an error message.
+- `GET /api/screenings/player` — Establishes an opaque HttpOnly guest cookie.
+- `POST /api/screenings/start` — Starts or restores a Daily or Free Screening using a client request UUID.
+- `POST /api/screenings/action` — Applies server-authoritative answer, skip, timeout, next, or status actions with revision checks.
 
-The daily flow is concurrency-safe within one process through `pending` promises. Supabase uniqueness preserves the first saved challenge across processes. Compatible local broad-v1 caches can be imported only when a Supabase row is absent; validated answers are inserted independently with unique movie IDs.
+The daily flow is concurrency-safe within one process through `pending` promises. Supabase uniqueness preserves the first saved challenge across processes. Compatible local broad-v1 caches can be imported only when a Supabase row is absent; validated answers are inserted independently with unique movie IDs. Official screening sessions are stored separately in `screening_sessions`; daily sessions are unique per guest/date and updates use revision compare-and-swap so duplicate or stale actions cannot award points twice.
+
+Daily Screening uses the saved broad-v1 challenge and permits one official attempt per opaque guest cookie per Singapore date. Unfinished and completed daily sessions restore after reload. Free Screening generates seven newly seeded questions per request, blocks the previous free prompt set where possible, and permits unlimited games subject to the short start cooldown. Both modes keep seven rounds and 25-second server deadlines.
 
 ### Question generation
 
@@ -78,7 +87,7 @@ Answers first check cached examples, then use TMDB search and limited detail loo
 
 Do not move answer validation into the browser: the browser must not receive rules, cached answer lists, or TMDB credentials.
 
-### Frontend — Beneath the Theatre (v0.7.2)
+### Frontend — Beneath the Theatre (v0.9.0)
 
 The frontend is self-contained in `public/index.html`. The approved theatre room images and Digger pose sprites are embedded as data URLs, so the existing server does not need static asset routes. Do not replace the artwork with procedural terrain or generic geometric sprites.
 
@@ -92,6 +101,7 @@ The frontend is self-contained in `public/index.html`. The approved theatre room
 - Autocorrect: use the existing `/api/answer` response (`accepted`, `canonical`, `corrected`, `points`). If a substantive correction is returned, show original → canonical title, fill the input, and wait for Enter/DIG confirmation or editing. No points or movement until confirmation. Keep the original deadline; timeout/skip/new round clears the suggestion. Case, accents and punctuation alone do not require confirmation. Validation still happens server-side; the frontend holds the previously validated response only for that round.
 - Incorrect answers permit retries without penalty. Keep the seven-question summary, depth reached, replay and clipboard sharing. Retain creator credit, TMDB attribution and unofficial homage acknowledgement.
 - The production HTML must use the existing server endpoints. The separate offline preview is only for visual testing and must never be deployed as `public/index.html`.
+- The v0.9 patch adds Daily Screening and Free Screening menu controls, next-daily countdown, Play Again for Free, Return to Lobby, server-session restoration, and server-managed round actions. It must not replace or alter the embedded art, sprites, terrain, camera, excavation animation, or renderer.
 
 Keep accessibility behavior intact: semantic headings/labels, live regions, visible focus styles and keyboard focus transitions. Respect reduced-motion preferences.
 
@@ -104,7 +114,7 @@ Required local configuration is supplied through an uncommitted `.env` file. Use
 
 The TMDB client sends v3 keys as a query parameter and longer tokens as an `Authorization: Bearer` header. Error messages intentionally avoid exposing credentials. Keep `.env`, tokens, and generated `data/` files out of public repositories and deployment logs.
 
-For v0.8.0 production, configure `FLICKBIT_STORAGE=supabase`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`), and run `supabase/001_daily_storage.sql`. `GET /api/version` includes `storage`.
+For v0.9.0 production, configure `FLICKBIT_STORAGE=supabase`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`), run `supabase/001_daily_storage.sql` and then `supabase/002_screenings.sql`. `GET /api/version` includes `storage`; screening state and results remain server-side.
 
 ## Commands
 
@@ -123,9 +133,9 @@ No `npm install` is currently needed because the project uses only Node built-in
 1. Read `README.md`, this file, and the relevant implementation/tests before changing behavior.
 2. Keep changes focused and preserve the existing API and frontend contracts.
 3. Add or update tests in `game.test.mjs` for generation, rule matching, validation, scoring, time-zone, or credential behavior.
-4. Run `npm test` after every implementation change. Use `npm run check:tmdb` only when a real local credential is configured and live TMDB access is intended.
+4. Run `npm test` after every implementation change. Use `npm run check:tmdb` only when a real local credential is configured and live TMDB access is intended. Exercise both screening modes when changing session behavior.
 5. Do not commit secrets, generated challenge data, or temporary files. `.gitignore` covers `.env`, `data/*.json`, and `data/*.tmp`.
-6. For Render changes, verify `/api/version` reports `0.8.0` and `storage: supabase`, then verify `/api/daily` returns seven questions and survives restarts.
+6. For Render changes, verify `/api/version` reports `0.9.0` and `storage: supabase`, apply migration 002, then verify both screening APIs and session restoration.
 7. Do not deploy automatically. Run local syntax/tests and, when useful, a local browser smoke test at `http://localhost:3000`; leave deployment to the project owner.
 
 ## Deployment
@@ -136,7 +146,7 @@ The backend is hosted on Render through GitHub. The start command is `npm start`
 
 The code should leave room for, but should not prematurely implement, these planned features:
 
-- Daily Screening and Free Screening modes. The storage interfaces are ready for these modes, but v0.8.0 implements Daily Screening only.
+- Player authentication, stronger anti-cheat, leaderboards, player-based rarity, and retention cleanup remain future work. Anonymous identity is cookie-based and is not a verified account.
 - Actual player-based rarity scoring instead of TMDB vote-count estimates.
 - Daily leaderboards, streaks, and player statistics.
 - Movie poster reveals.

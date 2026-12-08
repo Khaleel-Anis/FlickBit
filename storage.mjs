@@ -1,3 +1,4 @@
+import {createSessionRepository,createMemorySessions} from './session-store.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -14,7 +15,7 @@ export function createSupabaseStore({url,key,version,fetcher=fetch}) {
     for(const [k,v] of Object.entries(query))endpoint.searchParams.set(k,v);
     let response;
     try {response=await fetcher(endpoint,{...options,headers:{...headers,...options.headers},signal:AbortSignal.timeout(10000)});} catch {throw Error('Unable to connect to Supabase. Try again shortly.');}
-    if(!response.ok)throw Error(`Supabase storage unavailable (HTTP ${response.status}). Check server configuration.`);
+    if(!response.ok){const error=Error(`Supabase storage unavailable (HTTP ${response.status}). Check server configuration.`);error.status=response.status;throw error;}
     if(response.status===204||options.headers?.Prefer?.includes('return=minimal'))return [];
     try{return await response.json();}catch{throw Error('Supabase returned an invalid storage response.');}
   }
@@ -23,7 +24,7 @@ export function createSupabaseStore({url,key,version,fetcher=fetch}) {
   async function create(challenge){await call('daily_challenges',{on_conflict:'challenge_date,question_version'},{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({challenge_date:challenge.date,question_version:version,questions:challenge.questions})});const saved=await read(challenge.date);if(!saved)throw Error('Could not read the saved daily screening.');return saved;}
   async function answers(date,id){const rows=await call('validated_answers',{...filter(date),question_id:`eq.${id}`,select:'movie',order:'movie_id.asc'});return rows.map(r=>r.movie);}
   async function addAnswers(date,id,movies){if(!movies.length)return;await call('validated_answers',{on_conflict:'challenge_date,question_version,question_id,movie_id'},{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(movies.map(movie=>({challenge_date:date,question_version:version,question_id:id,movie_id:movie.id,movie})))});}
-  return {mode:'supabase',read,create,answers,addAnswers};
+  return {mode:'supabase',read,create,answers,addAnswers,sessions:createSessionRepository(call)};
 }
 
 // Local-only store retains the old cache format. Separate answer writes are serialized.
@@ -37,7 +38,7 @@ export function createLocalStore({directory,version}) {
   const create=challenge=>serial(file(challenge.date),async()=>{const old=await read(challenge.date);if(old)return old;const saved={...challenge,questionVersion:version};await write(file(challenge.date),saved);return saved;});
   const answers=async(date,id)=>(await readJson(file(date,'-answers'))||{})[id]||[];
   const addAnswers=(date,id,movies)=>serial(file(date,'-answers'),async()=>{if(!movies.length)return;const name=file(date,'-answers'),data=await readJson(name)||{};data[id]=[...new Map([...(data[id]||[]),...movies].map(m=>[m.id,m])).values()];await write(name,data);});
-  return {mode:'local',read,create,answers,addAnswers};
+  return {mode:'local',read,create,answers,addAnswers,sessions:createMemorySessions()};
 }
 export function selectStorage(env,{directory,version,fetcher=fetch}) {
   const url=env.SUPABASE_URL?.trim(),key=(env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY||'').trim();

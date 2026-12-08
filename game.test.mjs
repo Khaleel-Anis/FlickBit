@@ -58,3 +58,12 @@ test('v3 API key uses query parameter instead of bearer header',async()=>{const 
 test('network errors do not expose credentials',async()=>{const key='0123456789abcdef0123456789abcdef';await assert.rejects(createTMDB(key,async u=>{throw Error(String(u));})('/movie/11'),e=>e.message.includes('Unable to connect')&&!e.message.includes(key));});
 
 test("legacy releaseDecade rule remains valid",()=>{assert.ok(matchesRule({...bug,release_date:"1989-12-31"},{kind:"releaseDecade",y:1980},date));assert.equal(matchesRule(bug,{kind:"releaseDecade",y:1980},date),false);});
+
+test('free seed changes questions without changing the release-date cutoff',async()=>{
+ const a=await generateDaily(mockCatalog(),date,[],'free-seed-a');
+ const b=await generateDaily(mockCatalog(),date,a.questions,'free-seed-b');
+ assert.equal(a.date,date);assert.equal(b.date,date);assert.equal(b.questions.length,7);
+ assert.equal(new Set(b.questions.map(q=>q.prompt)).size,7);
+ assert.ok(b.questions.every(q=>!a.questions.some(p=>p.prompt===q.prompt)));
+ assert.ok(b.questions.flatMap(q=>q.answers).every(m=>m.release_date<=date));
+});

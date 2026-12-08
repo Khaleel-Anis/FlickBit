@@ -22,8 +22,8 @@ const released=(m,date)=>!m.adult&&!m.video&&!!m.release_date&&m.release_date<=d
 const range=(y,end=y)=>({'primary_release_date.gte':`${y}-01-01`,'primary_release_date.lte':`${end}-12-31`});
 export function points(m){const n=m.vote_count||0;return n>=10000?20:n>=3000?40:n>=700?60:n>=100?80:100;}
 const compact=m=>({id:m.id,title:m.title,original_title:m.original_title,vote_count:m.vote_count,release_date:m.release_date});
-export async function generateDaily(api,date,previous=[]){
- const rand=randomFor(date),year=Number(date.slice(0,4));
+export async function generateDaily(api,date,previous=[],seed=date){
+ const rand=randomFor(seed),year=Number(date.slice(0,4));
  const shuffle=items=>{const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
  const blocked=new Set(previous.map(q=>q.prompt)),used=new Set(),questions=[];
  const discover=filters=>api('/discover/movie',{include_adult:false,include_video:false,sort_by:'vote_count.desc',...filters,'primary_release_date.lte':[date,filters['primary_release_date.lte']||date].sort()[0]});
