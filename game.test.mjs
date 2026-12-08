@@ -4,6 +4,10 @@ const bug={id:1,title:"A Bug's Life",original_title:"A Bug's Life",release_date:
 const other={id:2,title:'Toy Story',release_date:'1995-11-22',vote_count:15000,genre_ids:[16]};
 const rule={kind:'decade',g:16,y:1990};
 const q=()=>({rule,answers:[{...bug}]});
+test('release decade accepts any movie from the decade',()=>{
+ assert.equal(matchesRule({...bug,release_date:'1981-06-12'},{kind:'releaseDecade',y:1980},date),true);
+ assert.equal(matchesRule({...bug,release_date:'1990-01-01'},{kind:'releaseDecade',y:1980},date),false);
+});
 test('Singapore midnight',()=>{assert.equal(singaporeDate(new Date('2026-12-07T15:59:59Z')),'2026-12-07');assert.equal(singaporeDate(new Date('2026-12-07T16:00:00Z')),'2026-12-08');});
 test('punctuation, article and typo',async()=>{for(const answer of ['a bugs life','bugs life','A BUGS LIFE','a bgs life'])assert.equal((await validate(async()=>({results:[]}),q(),date,answer)).canonical,bug.title);});
 test('valid uncached movie, cached on next attempt',async()=>{const question=q();const api=async p=>p==='/search/movie'?{results:[other]}:other;assert.equal((await validate(api,question,date,'Toy Story')).points,20);assert.equal(question.answers.length,2);assert.equal((await validate(()=>{throw Error('should use cache')},question,date,'Toy Story')).accepted,true);});
