@@ -21,7 +21,7 @@ export function createTMDB(credential,fetcher=fetch){
 const released=(m,date)=>!m.adult&&!m.video&&!!m.release_date&&m.release_date<=date&&!!m.title;
 const range=(y,end=y)=>({'primary_release_date.gte':`${y}-01-01`,'primary_release_date.lte':`${end}-12-31`});
 export function points(m){const n=m.vote_count||0;return n>=10000?20:n>=3000?40:n>=700?60:n>=100?80:100;}
-const compact=m=>({id:m.id,title:m.title,original_title:m.original_title,vote_count:m.vote_count,release_date:m.release_date});
+const compact=m=>({id:m.id,title:m.title,original_title:m.original_title,vote_count:m.vote_count,release_date:m.release_date,genre_ids:m.genre_ids,original_language:m.original_language,credits:m.credits,production_companies:m.production_companies});
 export async function generateDaily(api,date,previous=[],seed=date){
  const rand=randomFor(seed),year=Number(date.slice(0,4));
  const shuffle=items=>{const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -74,22 +74,31 @@ const aliases=m=>[m.title,m.original_title,...(m.alternative_titles?.titles||[])
 function distance(raw,m){let best=Infinity;for(const a of keys(raw))for(const title of aliases(m))for(const b of keys(title)){if((a.match(/\d+/g)||[]).join()!==(b.match(/\d+/g)||[]).join())continue;const len=Math.min(a.length,b.length),d=editDistance(a,b);if(d<=(len<5?0:len<10?1:2)&&d/Math.max(a.length,b.length)<=.2)best=Math.min(best,d);}return best;}
 const accepted=(raw,m)=>({accepted:true,canonical:m.title,corrected:raw!==m.title,points:points(m)});
 export async function validate(api,q,date,raw){
- const exact=q.answers.filter(m=>distance(raw,m)===0);if(exact.length===1)return accepted(raw,exact[0]);
+ const rank=(a,b)=>a.d-b.d||Number(b.m.vote_count||0)-Number(a.m.vote_count||0)||Number(a.m.id)-Number(b.m.id);
+ const cached=q.answers.map(m=>({m,d:distance(raw,m)})).filter(x=>Number.isFinite(x.d));
+ const cachedEligible=cached.filter(x=>matchesRule(x.m,q.rule,date));
+ // Cached duplicates are ranked with the same comparator used for live results.
+ // A proven cached match can avoid a redundant search without favouring its
+ // insertion order.
+ if(cachedEligible.length)return accepted(raw,cachedEligible.sort(rank)[0].m);
  // Live search is not restricted to the preloaded examples.
  const search=await api('/search/movie',{query:raw,include_adult:false});
  const found=(search.results||[]).filter(m=>released(m,date));
- const exactGlobal=found.filter(m=>distance(raw,m)===0);
  const all=[...new Map([...q.answers,...found].map(m=>[m.id,m])).values()];
- const ranked=all.map(m=>({m,d:distance(raw,m)})).filter(x=>Number.isFinite(x.d)).sort((a,b)=>a.d-b.d);
- const pool=exactGlobal.length?exactGlobal:ranked.filter(x=>x.d===ranked[0]?.d).map(x=>x.m);
- // If search found an alternative title, verify a few candidates' official aliases.
- const candidates=pool.length?pool:found.slice(0,4);
- const checked=await Promise.all(candidates.slice(0,8).map(async m=>{
-  const cached=q.answers.find(x=>x.id===m.id);if(cached&&Number.isFinite(distance(raw,cached))){return cached;}
-  const detail=await api(`/movie/${m.id}`,{append_to_response:'credits,alternative_titles'});
-  if(Number.isFinite(distance(raw,detail))&&matchesRule(detail,q.rule,date))return compact(detail);
- return null;
- }));const valid=checked.filter(Boolean);
- if(valid.length===1){const existing=q.answers.find(m=>m.id===valid[0].id);if(!existing)q.answers.push(valid[0]);return accepted(raw,existing||valid[0]);}
- return {accepted:false,message:valid.length>1?'Ambiguous title — try another movie.':'Not recognised for this question — try again!'};
+ const candidates=all.map(m=>({m,d:distance(raw,m)})).filter(x=>Number.isFinite(x.d));
+ const checked=await Promise.all(candidates.map(async ({m,d})=>{
+  let candidate=m;
+  // Older caches and search results may not contain the fields needed to prove
+  // actor, studio, genre, or language eligibility. Hydrate those candidates.
+  if(!matchesRule(candidate,q.rule,date)){
+   candidate=await api(`/movie/${m.id}`,{append_to_response:'credits,alternative_titles'});
+  }
+  if(!candidate)return null;
+  const finalDistance=distance(raw,candidate);
+  if(Number.isFinite(finalDistance)&&matchesRule(candidate,q.rule,date))return {m:compact(candidate),d:finalDistance};
+  return null;
+ }));
+ const valid=checked.filter(Boolean).sort(rank);
+ if(valid.length){const best=valid[0].m;const existing=q.answers.find(m=>m.id===best.id);if(!existing)q.answers.push(best);return accepted(raw,existing||best);}
+ return {accepted:false,message:'Not recognised for this question — try again!'};
 }

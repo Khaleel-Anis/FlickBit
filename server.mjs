@@ -8,7 +8,7 @@ import {singaporeDate,createTMDB} from './game.mjs';
 import {createLocalStore,selectStorage} from './storage.mjs';
 import {createDailyService,yesterday} from './daily-service.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
-const VERSION='0.9.0', QUESTION_VERSION='broad-v1';
+const VERSION='0.9.1', QUESTION_VERSION='broad-v1';
 const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));};
 async function body(req){let s='';for await(const chunk of req){s+=chunk;if(s.length>4096)throw Error('Request too large');}return JSON.parse(s);}
 export function createServer({store,service,htmlPath=path.join(root,'public','index.html'),today=singaporeDate,commit=null,screenings=null,secureCookies=false}) {

@@ -54,6 +54,50 @@ test('uncached niche answer accepted for broad decade and scored normally',async
  assert.deepEqual(await validate(api,question,date,'Rare Film'),{accepted:true,canonical:'Rare Film',corrected:false,points:100});
 });
 
+test('duplicate cached titles choose the highest-vote eligible movie',async()=>{
+ const question={rule:{kind:'period',y:1990},answers:[
+  {id:40,title:'The Thing',release_date:'1990-01-01',vote_count:12},
+  {id:41,title:'The Thing',release_date:'1990-06-01',vote_count:9000},
+  {id:42,title:'The Thing',release_date:'1982-06-01',vote_count:50000}
+ ]};
+ const result=await validate(()=>{throw Error('cache should be sufficient')},question,date,'The Thing');
+ assert.deepEqual(result,{accepted:true,canonical:'The Thing',corrected:false,points:40});
+});
+
+test('duplicate live titles choose deterministically after filtering invalid remakes',async()=>{
+ const exactLow={id:10,title:'Solaris',release_date:'2002-01-01',vote_count:20,genre_ids:[18]};
+ const exactHigh={id:11,title:'Solaris',release_date:'2002-06-01',vote_count:800,genre_ids:[18]};
+ const remake={id:12,title:'Solaris',release_date:'1972-01-01',vote_count:50000,genre_ids:[18]};
+ const question={rule:{kind:'period',y:2000},answers:[]};
+ const api=async path=>path==='/search/movie'?{results:[remake,exactLow,exactHigh]}:null;
+ assert.deepEqual(await validate(api,question,date,'Solaris'),{accepted:true,canonical:'Solaris',corrected:false,points:60});
+});
+
+test('exact normalized title wins over a higher-vote fuzzy title',async()=>{
+ const exact={id:21,title:'Alien',release_date:'1979-01-01',vote_count:100};
+ const fuzzy={id:22,title:'Alie',release_date:'1979-01-01',vote_count:50000};
+ const question={rule:{kind:'period',y:1970},answers:[]};
+ const api=async path=>path==='/search/movie'?{results:[fuzzy,exact]}:null;
+ assert.deepEqual(await validate(api,question,date,'Alien'),{accepted:true,canonical:'Alien',corrected:false,points:80});
+});
+
+test('equal vote-count duplicates use TMDB ID as the final tie-breaker',async()=>{
+ const question={rule:{kind:'period',y:1990},answers:[
+  {id:99,title:'Crash',release_date:'1996-01-01',vote_count:700},
+  {id:98,title:'Crash',release_date:'1997-01-01',vote_count:700}
+ ]};
+ const result=await validate(()=>{throw Error('cache should be sufficient')},question,date,'Crash');
+ assert.equal(result.points,60);
+});
+
+test('movies that break the question rule are rejected even with duplicate titles',async()=>{
+ const wrongDecade={id:30,title:'Moon',release_date:'1980-01-01',vote_count:100000};
+ const wrongGenre={id:31,title:'Moon',release_date:'1990-01-01',vote_count:100000,genre_ids:[28]};
+ const question={rule:{kind:'genre',g:18},answers:[]};
+ const api=async path=>path==='/search/movie'?{results:[wrongDecade,wrongGenre]}:null;
+ assert.equal((await validate(api,question,date,'Moon')).accepted,false);
+});
+
 test('v3 API key uses query parameter instead of bearer header',async()=>{const key='0123456789abcdef0123456789abcdef';const api=createTMDB(key,async(u,o)=>{assert.equal(u.origin,'https://api.themoviedb.org');assert.equal(u.searchParams.get('api_key'),key);assert.equal(o.headers.Authorization,undefined);return {ok:true,json:async()=>({id:11})};});assert.equal((await api('/movie/11')).id,11);});
 test('network errors do not expose credentials',async()=>{const key='0123456789abcdef0123456789abcdef';await assert.rejects(createTMDB(key,async u=>{throw Error(String(u));})('/movie/11'),e=>e.message.includes('Unable to connect')&&!e.message.includes(key));});
 

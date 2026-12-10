@@ -73,7 +73,7 @@ Question rules currently include `period`, `genre`, `language`, `decade`, `actor
 
 ### Answer validation and scoring
 
-Answers first check cached examples, then use TMDB search and limited detail lookups for uncached titles. Matching normalizes case, accents, punctuation, ampersands, articles, and small edit-distance typos, while numeric differences are guarded against. A candidate must satisfy both title matching and the question rule. Valid uncached answers are appended to that question's cached answer list.
+Answers consider cached examples and live TMDB search candidates with the same deterministic selection logic. Matching normalizes case, accents, punctuation, ampersands, articles, and small edit-distance typos, while numeric differences are guarded against. Candidates are filtered by the current question rule first, then exact normalized title matches outrank fuzzy matches; ties use highest TMDB `vote_count`, then lowest TMDB movie ID. A candidate must satisfy both title matching and the question rule. Valid uncached answers are appended to that question's cached answer list. Duplicate titles are accepted using the selected candidate rather than rejected as ambiguous, and multiple titles alone never require autocorrection confirmation.
 
 `points()` maps TMDB vote counts to the current rarity tiers:
 
@@ -87,7 +87,7 @@ Answers first check cached examples, then use TMDB search and limited detail loo
 
 Do not move answer validation into the browser: the browser must not receive rules, cached answer lists, or TMDB credentials.
 
-### Frontend — Beneath the Theatre (v0.9.0)
+### Frontend — Beneath the Theatre (v0.9.1)
 
 The frontend is self-contained in `public/index.html`. The approved theatre room images and Digger pose sprites are embedded as data URLs, so the existing server does not need static asset routes. Do not replace the artwork with procedural terrain or generic geometric sprites.
 
@@ -114,7 +114,7 @@ Required local configuration is supplied through an uncommitted `.env` file. Use
 
 The TMDB client sends v3 keys as a query parameter and longer tokens as an `Authorization: Bearer` header. Error messages intentionally avoid exposing credentials. Keep `.env`, tokens, and generated `data/` files out of public repositories and deployment logs.
 
-For v0.9.0 production, configure `FLICKBIT_STORAGE=supabase`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`), run `supabase/001_daily_storage.sql` and then `supabase/002_screenings.sql`. `GET /api/version` includes `storage`; screening state and results remain server-side.
+For v0.9.1 production, configure `FLICKBIT_STORAGE=supabase`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`), run `supabase/001_daily_storage.sql` and then `supabase/002_screenings.sql`. `GET /api/version` includes `storage`; screening state and results remain server-side.
 
 ## Commands
 
@@ -135,7 +135,7 @@ No `npm install` is currently needed because the project uses only Node built-in
 3. Add or update tests in `game.test.mjs` for generation, rule matching, validation, scoring, time-zone, or credential behavior.
 4. Run `npm test` after every implementation change. Use `npm run check:tmdb` only when a real local credential is configured and live TMDB access is intended. Exercise both screening modes when changing session behavior.
 5. Do not commit secrets, generated challenge data, or temporary files. `.gitignore` covers `.env`, `data/*.json`, and `data/*.tmp`.
-6. For Render changes, verify `/api/version` reports `0.9.0` and `storage: supabase`, apply migration 002, then verify both screening APIs and session restoration.
+6. For Render changes, verify `/api/version` reports `0.9.1` and `storage: supabase`, apply migration 002, then verify both screening APIs and session restoration.
 7. Do not deploy automatically. Run local syntax/tests and, when useful, a local browser smoke test at `http://localhost:3000`; leave deployment to the project owner.
 
 ## Deployment
